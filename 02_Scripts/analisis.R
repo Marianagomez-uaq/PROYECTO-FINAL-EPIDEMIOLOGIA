@@ -149,4 +149,47 @@ epi.2by2(fd_rp_F5m_n, method = "cross.sectional")
 
 ###################################################################################################################
 
-# TERCER ANÁLISIS:
+# TERCER ANÁLISIS: 
+# Prevalencia de dolor de cabeza separada por sexos 
+
+# Primero se separa por sexo  (exposición), voy a tomar a las mujeres como mi grupo expuesto y a los hombres como el nivel basal (como el control)
+mujeres <- subset (respuestas, sexo == "mujer")
+hombres <- subset (respuestas, sexo == "hombre")
+
+# Después se separa por si tuvieron o no dolor (evento) 
+# se hace la separación entre la exposición y los eventos, en este caso hay que separar a hombres y mujeres (expuestos) a los que les ha dolido o no les ha dolido la cabza (evento)
+si_dolor_m <- subset (mujeres, dolor_cabeza == "si") 
+no_dolor_m <- subset (mujeres, dolor_cabeza == "no")
+
+si_dolor_h <- subset (hombres, dolor_cabeza == "si")
+no_dolor_h <- subset (hombres, dolor_cabeza == "si")
+
+# Despues de separar las respuestas por grupos, se hace el conteo de individuos por grupo (en este caso utilice los objetos que hice en la separacion por grupos)
+conteo_sdm <- length(si_dolor_m$consentimiento)
+conteo_ndm <- length(no_dolor_m$consentimiento)
+conteo_sdh <- length(si_dolor_h$consentimiento)
+conteo_ndh <- length(no_dolor_h$consentimiento)
+
+# Posteriormente vamos a hacer la tabla de 2x2
+# se le va a asignar un nombre al vector (dolor_cabeza y no_dolor_cabeza), en donde vamos a unir los que si tienen dolor de cabeza y los que no tienen dolor de cabeza (sin importar si son hombres o mujeres por que lo que quiero ver es el evento)
+tabla_2x2 <- data.frame (dolor_cabeza = c(conteo_sdm, conteo_sdh), no_dolor_cabeza = c(conteo_ndm, conteo_ndh))
+row.names(tabla_2x2) <- c("Mujer", "Hombre") #le pones nombre a los renglones 
+tabla_2x2
+tabla_2x2 <- as.matrix(tabla_2x2) #haces la matriz de la tabla de 2x2
+
+
+#Finalmente calculamos la prevalencia por sexos
+# la formula de la prevalencia es numero de casos/total de personas en ese grupo (o sea los que si tienen y no tienen el evento) y se hace por grupo (sexos)
+prev_mujeres <- c(conteo_sdm / (conteo_sdm + conteo_ndm))
+prev_hombres <- c(conteo_sdh / (conteo_sdh + conteo_ndh))
+razon_prev <- c(prev_mujeres / prev_hombres)
+
+print(paste("Prevalencia en mujeres es de:", prev_mujeres))
+print(paste("Prevalencia en hombres es de:", prev_hombres))
+print(paste("Razón de prevalencias entre Mujeres y Hombres es de:", razon_prev))
+
+# Por último, utilizando epi.2by2 (epiR), se calcula Prev risk ratio, Prev odds ratio, Attrib prev in the exposed, Attrib fraction in 
+# the exposed, Attrib prev in the population, Attrib fraction in the population y el E-value.
+
+reporte_prev_sexo <- matrix(c(conteo_sdm, conteo_ndm, conteo_sdh, conteo_ndh), nrow = 2, byrow = TRUE)
+epi.2by2(reporte_prev_sexo, method = "cross.sectional")

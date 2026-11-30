@@ -197,17 +197,42 @@ epi.2by2(reporte_prev_sexo, method = "cross.sectional")
 ########################################################################################################################################################################
 
 # CUARTO ANÁLISIS:
-# Frecuencia sobre la tolerancia por consumo de medicamentos.
+# Frecuencia sobre la tolerancia por consumo de medicamentos
+
 
 # Primero se separa por quien consume medicamentos para el dolor de cabeza (exposición), no voy a incluir a los que no les ha dolido la cabez y por lo tanto no han tomado medicamento
-si_medi <- subset (respuestas, toma_medicamento == "si")
-no_medi <- subset (respuestas, toma_medicamento == "no")
+cm_no <- subset (respuestas, toma_medicamento == "no")
+cm_si <- subset (respuestas, toma_medicamento == "si")
 
-# Después se separa por si hay una posible tolerancia a los medicamentos (evento), no voy a incluir a los que no toman edicamento
-si_tol <- subset (si_medi, posible_tolerancia == "si") 
-no_tol <- subset (si_medi, posible_tolerancia == "no")
+# Después se separa por si hay una posible tolerancia a los medicamentos (evento)
+cm_tolerancia_no <- subset (cm_no, posible_tolerancia == "si")
+cm_notolerancia_no <- subset (cm_no, posible_tolerancia == "no")
+cm_tolerancia_si <- subset (cm_si, posible_tolerancia == "si")
+cm_notolerancia_si <- subset (cm_si, posible_tolerancia == "no")
 
-si_tol <- subset (no_medi, posible_tolerancia == "si")
-no_tol <- subset (no_medi, posible_tolerancia == "no")
+# Conteo de individuos por grupo
+cm_conteo_tn <- length(cm_tolerancia_no$consentimiento) # Se usó la variable consentimiento para hacer el conteo
+cm_conteo_ntn <- length(cm_notolerancia_no$consentimiento)
+cm_conteo_ts <- length(cm_tolerancia_si$consentimiento)
+cm_conteo_nts <- length(cm_notolerancia_si$consentimiento)
 
+# Dataframe para el análisis
+cm_grupos <- data.frame (tolerancia = c(cm_conteo_tn, cm_conteo_ts), no_tolerancia = c(cm_conteo_ntn, cm_conteo_nts))
+row.names(cm_grupos) <- c("No_medicamento", "Si_medicamento")
+cm_grupos
+cm_grupos <- as.matrix(cm_grupos)
 
+# Prevalencia global
+cm_tolerancia <- c(cm_conteo_tn, cm_conteo_ts)
+cm_no_tolerancia <- c(cm_conteo_ntn, cm_conteo_nts)
+cm_prev_global <- sum(cm_tolerancia)/(sum(cm_no_tolerancia)+sum(cm_tolerancia))
+
+print(paste("La prevalencia global de posible tolerancia es de", cm_prev_global))
+
+# Usando epi.2by2 (epiR), se calcula Prev risk ratio, Prev odds ratio, Attrib prev in the exposed, Attrib fraction in 
+# the exposed, Attrib prev in the population, Attrib fraction in the population y el E-value.
+
+# Se usará No tomar medicamento como nivel basal
+
+cm_rp_si_no <- matrix(c(cm_conteo_ts, cm_conteo_nts, cm_conteo_tn, cm_conteo_ntn), nrow = 2, byrow = TRUE)
+epi.2by2(cm_rp_si_no, method = "cross.sectional")

@@ -1,7 +1,7 @@
-# ESTUDIO DE COHORTE RETROSPECTIVO
+# ESTUDIO TRANSVERSAL
 
-install.packages("epitools")
 library(epitools)
+library(epiR)
 
 respuestas <- read.csv("01_RawData/respuestas.csv") # Generar un objeto que contenga las respuestas, para no modificar el archivo original
 
@@ -9,89 +9,144 @@ respuestas <- read.csv("01_RawData/respuestas.csv") # Generar un objeto que cont
 
 # Cribado inicial
 
-respuestas <- respuestas [,c(-3,-24,-25)] # Quita la columna puntuación y las últimas 2, ya que están vacías
+respuestas <- subset (respuestas, consentimiento == "Si") # Quita las respuestas de participantes que no dieron su consentimiento
 
-respuestas <- subset (respuestas, consentimiento == "Sí, entiendo y estoy de acuerdo con participar.") # Quita las respuestas de participantes que no dieron su consentimiento
+respuestas <- subset (respuestas, estudiante == "si") # Filtra los participantes que no son estudiantes universitarios
 
-respuestas <- subset (respuestas, es_estudiante == "Sí (1)") # Filtra los participantes que no son estudiantes universitarios
+respuestas <- subset (respuestas, pregunta_control == "2") # Quita los participantes que no respondieron satisfactoriamente la pregunta control
 
-# Separar el database en expuestos y no expuestos
+###############################################################################################################################################
 
-expuestos <- subset (respuestas, asistencia_campaña == "Sí (1)")
-no_expuestos <- subset (respuestas, asistencia_campaña == "No (2)")
+# PRIMER ANÁLISIS: NIVELES DE ESTRÉS Y DOLOR DE CABEZA
 
-# Separar los 2 grupos según diagnóstico
+# Prevalencia global y razón de prevalencias por niveles de exposición. Estrés y dolor de cabeza.
 
-positivo_expuesto <- subset (expuestos, diagnostico_positivo == "Sí  (1)") # aquí en el Sí  (1), se nos fue un espacio de más en los paréntesis
-negativo_expuesto <- subset (expuestos, diagnostico_positivo == "No (2)")
-positivo_no_expuesto <- subset (no_expuestos, diagnostico_positivo == "Sí  (1)")
-negativo_no_expuesto <- subset (no_expuestos, diagnostico_positivo == "No (2)")
+# Separar el estrés por niveles de exposición
+
+nada <- subset (respuestas, nivel_estres == "nada de estrés")
+bajo <- subset (respuestas, nivel_estres == "estrés bajo")
+moderado <- subset (respuestas, nivel_estres == "estrés moderado")
+elevado <- subset (respuestas, nivel_estres == "estrés elevado")
+
+# Separar los 4 grupos según si tuvieron tolerancia al medicamento
+
+dolor_nada <- subset (nada, dolor_cabeza == "si")
+nodolor_nada <- subset (nada, dolor_cabeza == "no")
+dolor_bajo <- subset (bajo, dolor_cabeza == "si")
+nodolor_bajo <- subset (bajo, dolor_cabeza == "no")
+dolor_moderado <- subset (moderado, dolor_cabeza == "si")
+nodolor_moderado <- subset (moderado, dolor_cabeza == "no")
+dolor_elevado <- subset (elevado, dolor_cabeza == "si")
+nodolor_elevado <- subset (elevado, dolor_cabeza == "no")
 
 # Conteo de individuos por grupo
 
-conteo_p_ex <- length(positivo_expuesto$consentimiento) # Se usó la variable consentimiento para hacer el conteo
-conteo_n_ex <- length(negativo_expuesto$consentimiento)
-conteo_p_nex <- length(positivo_no_expuesto$consentimiento)
-conteo_n_nex <- length(negativo_no_expuesto$consentimiento)
+conteo_dn <- length(dolor_nada$consentimiento) # Se usó la variable consentimiento para hacer el conteo
+conteo_ndn <- length(nodolor_nada$consentimiento)
+conteo_db <- length(dolor_bajo$consentimiento)
+conteo_ndb <- length(nodolor_bajo$consentimiento)
+conteo_dm <- length(dolor_moderado$consentimiento)
+conteo_ndm <- length(nodolor_moderado$consentimiento)
+conteo_de <- length(dolor_elevado$consentimiento)
+conteo_nde <- length(nodolor_elevado$consentimiento)
 
 # Dataframe para el análisis
 
-grupos <- data.frame (ITS_pos = c(conteo_p_ex, conteo_p_nex), ITS_neg = c(conteo_n_ex, conteo_n_nex))
-row.names(grupos) <- c("expuestos", "no_expuestos")
+grupos <- data.frame (dolor_cabeza = c(conteo_dn, conteo_db, conteo_dm, conteo_de), no_dolor_cabeza = c(conteo_ndn, conteo_ndb, conteo_ndm, conteo_nde))
+row.names(grupos) <- c("Nada", "Bajo", "Moderado", "Elevado")
 grupos
 grupos <- as.matrix(grupos)
 
-###############################################################################################################
+# Prevalencia global
 
-# Cálculo de diferencia de riesgo
+dolor_cabeza <- c(conteo_dn, conteo_db, conteo_dm, conteo_de)
+no_dolor_cabeza <- c(conteo_ndn, conteo_ndb, conteo_ndm, conteo_nde)
+prev_global <- sum(dolor_cabeza)/(sum(no_dolor_cabeza)+sum(dolor_cabeza))
 
-prop.table(grupos, margin = 1)
+print(paste("La prevalencia global de dolor de cabeza en estudiantes es de", prev_global))
 
-p.out <- prop.test(grupos)
-DR <- p.out$estimate[1] - p.out$estimate[2]
+# Usando epi.2by2 (epiR), se calcula Prev risk ratio, Prev odds ratio, Attrib prev in the exposed, Attrib fraction in 
+# the exposed, Attrib prev in the population, Attrib fraction in the population y el E-value.
 
-print(paste("La diferencia de riesgo (DR) es de", DR))
+# Como ninguna persona reportó no tener estrés, se usará como nivel basal el estrés bajo
 
-###############################################################################################################
+rp_b_m <- matrix(c(conteo_dm, conteo_ndm,conteo_db, conteo_ndb), nrow = 2, byrow = TRUE) # Primero para bajo y moderado
+epi.2by2(rp_b_m, method = "cross.sectional")
 
-# Cálculo de coeficiente de riesgo
+rp_b_e <- matrix(c(conteo_de, conteo_nde, conteo_db, conteo_ndb), nrow = 2, byrow = TRUE)
+epi.2by2(rp_b_e, method = "cross.sectional")
 
-CR <- riskratio.wald(grupos)
+rp_m_e <- matrix(c(conteo_de, conteo_nde, conteo_dm, conteo_ndm), nrow = 2, byrow = TRUE)
+epi.2by2(rp_m_e, method = "cross.sectional")
 
-print(paste("El coeficiente de riesgo (CR) es de", CR))
+###################################################################################################################
 
-###############################################################################################################
+# SEGUNDO ANÁLISIS: FRECUENCIA DE DOLOR DE CABEZA Y POSIBLE TOLERANCIA
 
-# Cálculo del riesgo relativo
+# Para este análisis en específico, filtraré las respuestas con la variable de tolerancia para que el evento tenga solo 2 outcomes (descartar a quienes no toman medicamentos y a quienes no se fijan en la dosis)
 
-prop.out <- prop.table(grupos, margin = 1)
-RR <- prop.out[1,1]/prop.out[2,1]
+resp_f_tol <- subset (respuestas, posible_tolerancia == "si" | posible_tolerancia == "no") # Respuestas filtradas por tolerancia
 
-print(paste("El riesgo relativo (RR) es de", RR))
+# Prevalencia global y razón de prevalencias por niveles de exposición. Frecuencia de dolor y posible tolerancia.
 
-rr.out <- riskratio(grupos, rev="b")
-rr.out$measure # Igual da 0
+# Separar la frecuencia de dolor por niveles de exposición
 
-###############################################################################################################
+fd_nunca <- subset (respuestas, frecuencia_dolor == "Nunca.")
+fd_F12 <- subset (respuestas, frecuencia_dolor == "1 o 2 veces.")
+fd_F34 <- subset (respuestas, frecuencia_dolor == "3 o 4 veces.")
+fd_F5m <- subset (respuestas, frecuencia_dolor == "5 veces o más.")
 
-# Razón de momios
+# Separar los 4 grupos según si tuvieron posible tolerancia
 
-prop.out[1,1]/prop.out[1,2]
-prop.out[2,1]/prop.out[2,2]
+fd_tolerancia_nunca <- subset (fd_nunca, posible_tolerancia == "si")
+fd_notolerancia_nunca <- subset (fd_nunca, posible_tolerancia == "no")
+fd_tolerancia_F12 <- subset (fd_F12, posible_tolerancia == "si")
+fd_notolerancia_F12 <- subset (fd_F12, posible_tolerancia == "no")
+fd_tolerancia_F34 <- subset (fd_F34, posible_tolerancia == "si")
+fd_notolerancia_F34 <- subset (fd_F34, posible_tolerancia == "no")
+fd_tolerancia_F5m <- subset (fd_F5m, posible_tolerancia == "si")
+fd_notolerancia_F5m <- subset (fd_F5m, posible_tolerancia == "no")
 
-or.out <- oddsratio(grupos, rev="b") # No se puede calcular (Error en uniroot(function(or) {: f() values at end points not of opposite sign)
-or.out$measure
+# Conteo de individuos por grupo
 
-###############################################################################################################
+fd_conteo_tn <- length(fd_tolerancia_nunca$consentimiento) # Se usó la variable consentimiento para hacer el conteo
+fd_conteo_ntn <- length(fd_notolerancia_nunca$consentimiento)
+fd_conteo_tF12 <- length(fd_tolerancia_F12$consentimiento)
+fd_conteo_ntF12 <- length(fd_notolerancia_F12$consentimiento)
+fd_conteo_tF34 <- length(fd_tolerancia_F34$consentimiento)
+fd_conteo_ntF34 <- length(fd_notolerancia_F34$consentimiento)
+fd_conteo_tF5m <- length(fd_tolerancia_F5m$consentimiento)
+fd_conteo_ntF5m <- length(fd_notolerancia_F5m$consentimiento)
 
-# Corregir para que sea posible calcular la razón de momios
+# Dataframe para el análisis
 
-# Propuesta: “modified Haldane-Anscombe” (mHA) correction. https://onlinelibrary.wiley.com/doi/10.1002/jrsm.1460
+fd_grupos <- data.frame (tolerancia = c(fd_conteo_tn, fd_conteo_tF12, fd_conteo_tF34, fd_conteo_tF5m), no_tolerancia = c(fd_conteo_ntn, fd_conteo_ntF12, fd_conteo_ntF34, fd_conteo_ntF5m))
+row.names(fd_grupos) <- c("Nunca", "F12", "F34", "F5m")
+fd_grupos
+fd_grupos <- as.matrix(fd_grupos)
 
-##################################################################################################################
+# Prevalencia global
 
-# Separar por niveles de exposión a las campañas
-niveles_exposicion1.1 <- subset (respuestas, cuantas_campañas == "1-2 (1)")
-niveles_exposicion2.1 <- subset (respuestas, cuantas_campañas == "3-4 (2)")
-niveles_exposicion3.1 <- subset (respuestas, cuantas_campañas == "Más de 4 (3)")
-# filtra los datos y los junta en los diferentes niveles de exposicion
+fd_tolerancia <- c(fd_conteo_tn, fd_conteo_tF12, fd_conteo_tF34, fd_conteo_tF5m)
+fd_no_tolerancia <- c(fd_conteo_ntn, fd_conteo_ntF12, fd_conteo_ntF34, fd_conteo_ntF5m)
+fd_prev_global <- sum(fd_tolerancia)/(sum(fd_no_tolerancia)+sum(fd_tolerancia))
+
+print(paste("La prevalencia global de posible tolerancia es de", fd_prev_global))
+
+# Usando epi.2by2 (epiR), se calcula Prev risk ratio, Prev odds ratio, Attrib prev in the exposed, Attrib fraction in 
+# the exposed, Attrib prev in the population, Attrib fraction in the population y el E-value.
+
+# Se usará Nunca como nivel basal
+
+fd_rp_F12_n <- matrix(c(fd_conteo_tF12, fd_conteo_ntF12, fd_conteo_tn, fd_conteo_ntn), nrow = 2, byrow = TRUE) # Primero para F12 y Nunca
+epi.2by2(fd_rp_F12_n, method = "cross.sectional")
+
+fd_rp_F34_n <- matrix(c(fd_conteo_tF34, fd_conteo_ntF34, fd_conteo_tn, fd_conteo_ntn), nrow = 2, byrow = TRUE)
+epi.2by2(fd_rp_F34_n, method = "cross.sectional")
+
+fd_rp_F5m_n <- matrix(c(fd_conteo_tF5m, fd_conteo_ntF5m, fd_conteo_tn, fd_conteo_ntn), nrow = 2, byrow = TRUE)
+epi.2by2(fd_rp_F5m_n, method = "cross.sectional")
+
+###################################################################################################################
+
+# TERCER ANÁLISIS:

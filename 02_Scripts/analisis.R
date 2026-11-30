@@ -1,6 +1,5 @@
 # ESTUDIO TRANSVERSAL
 
-library(epitools)
 library(epiR)
 
 respuestas <- read.csv("01_RawData/respuestas.csv") # Generar un objeto que contenga las respuestas, para no modificar el archivo original
@@ -150,7 +149,7 @@ epi.2by2(fd_rp_F5m_n, method = "cross.sectional")
 ###################################################################################################################
 
 # TERCER ANÁLISIS: 
-# Prevalencia de dolor de cabeza separada por sexos 
+# Prevalencia de dolor de cabeza estratificada por sexos 
 
 # Primero se separa por sexo  (exposición), voy a tomar a las mujeres como mi grupo expuesto y a los hombres como el nivel basal (como el control)
 mujeres <- subset (respuestas, sexo == "mujer")
@@ -162,7 +161,7 @@ si_dolor_m <- subset (mujeres, dolor_cabeza == "si")
 no_dolor_m <- subset (mujeres, dolor_cabeza == "no")
 
 si_dolor_h <- subset (hombres, dolor_cabeza == "si")
-no_dolor_h <- subset (hombres, dolor_cabeza == "si")
+no_dolor_h <- subset (hombres, dolor_cabeza == "no")
 
 # Despues de separar las respuestas por grupos, se hace el conteo de individuos por grupo (en este caso utilice los objetos que hice en la separacion por grupos)
 conteo_sdm <- length(si_dolor_m$consentimiento)
@@ -193,3 +192,22 @@ print(paste("Razón de prevalencias entre Mujeres y Hombres es de:", razon_prev)
 
 reporte_prev_sexo <- matrix(c(conteo_sdm, conteo_ndm, conteo_sdh, conteo_ndh), nrow = 2, byrow = TRUE)
 epi.2by2(reporte_prev_sexo, method = "cross.sectional")
+
+
+########################################################################################################################################################################
+
+# CUARTO ANÁLISIS:
+# Frecuencia sobre la tolerancia por consumo de medicamentos.
+
+# Primero se separa por quien consume medicamentos para el dolor de cabeza (exposición), no voy a incluir a los que no les ha dolido la cabez y por lo tanto no han tomado medicamento
+si_medi <- subset (respuestas, toma_medicamento == "si")
+no_medi <- subset (respuestas, toma_medicamento == "no")
+
+# Después se separa por si hay una posible tolerancia a los medicamentos (evento), no voy a incluir a los que no toman edicamento
+si_tol <- subset (si_medi, posible_tolerancia == "si") 
+no_tol <- subset (si_medi, posible_tolerancia == "no")
+
+si_tol <- subset (no_medi, posible_tolerancia == "si")
+no_tol <- subset (no_medi, posible_tolerancia == "no")
+
+
